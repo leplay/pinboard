@@ -1,3 +1,28 @@
+const PINBOARD_HOSTS = new Set(['pinboard.in', 'www.pinboard.in']);
+
+function isPinboardUrl(urlString) {
+  try {
+    const url = new URL(urlString);
+    return url.protocol === 'https:' && PINBOARD_HOSTS.has(url.hostname);
+  } catch (error) {
+    return false;
+  }
+}
+
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (!message || message.action !== 'closePinboardPopup') return false;
+  if (!sender.url || !isPinboardUrl(sender.url)) return false;
+
+  const windowId = sender.tab && sender.tab.windowId;
+  if (typeof windowId !== 'number') return false;
+
+  chrome.windows.remove(windowId, () => {
+    sendResponse({ ok: !chrome.runtime.lastError });
+  });
+
+  return true;
+});
+
 chrome.commands.onCommand.addListener((command) => {
   if (command !== 'save-to-pinboard') return;
 
@@ -14,7 +39,8 @@ chrome.commands.onCommand.addListener((command) => {
         'https://pinboard.in/add?showtags=yes' +
         '&url=' + encodeURIComponent(url) +
         '&title=' + encodeURIComponent(title) +
-        '&description=' + encodeURIComponent(description);
+        '&description=' + encodeURIComponent(description) +
+        '#pinboard-quick-save';
 
       chrome.windows.create({
         url: pinboardUrl,
